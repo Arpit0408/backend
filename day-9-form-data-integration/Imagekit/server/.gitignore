@@ -1,0 +1,22 @@
+# Dependencies
+node_modules/
+
+# Environment variables & secrets (ImageKit keys, DB URI)
+.env
+.env.local
+.env.*.local
+
+# Multer temporary uploads (agar disk pe files save ho rahi ho)
+uploads/
+temp/
+
+# Logs
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+*.log
+
+# OS & Editor files
+.DS_Store
+Thumbs.db
+.vscode/
