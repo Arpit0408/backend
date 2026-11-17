@@ -4,8 +4,8 @@ const userSchema = new mongoose.Schema({
   name: {
     type: String,
     required: true,
-    minLength: 3,
-    maxLength: 50,
+    minLength: [3, "Name must be atleast 3 charcters long"], //validation with error message
+    maxLength: [50, "Max length of the name should be 50"], //validation with error message
   },
   email: {
     type: String,
