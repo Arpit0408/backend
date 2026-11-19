@@ -12,8 +12,8 @@ router.post("/register", async (req, res) => {
   const { name, email, password } = req.body;
   const isUserExists = await userModel.findOne({ email });
   if (isUserExists) {
-    return res.status({
-      message: "User already exits",
+    return res.status(409).json({
+      message: "User already exists",
       error: [
         {
           path: "email",
@@ -38,6 +38,49 @@ router.post("/register", async (req, res) => {
 
   res.status(201).json({
     message: "User registered successfully",
+    data: {
+      user: {
+        name: user.name,
+        email: user.email,
+      },
+    },
+    accessToken,
+  });
+});
+
+router.post("/login", async (req, res) => {
+  const { email, password } = req.body;
+
+  if (!email || !password) {
+    return res.status(400).json({
+      message: "Email and password are required",
+    });
+  }
+
+  const user = await userModel.findOne({ email });
+  if (!user) {
+    return res.status(401).json({
+      message: "Invalid email or password",
+    });
+  }
+
+  const isPasswordValid = await bcrypt.compare(password, user.passwordHash);
+  if (!isPasswordValid) {
+    return res.status(401).json({
+      message: "Invalid email or password",
+    });
+  }
+
+  const { accessToken, refreshToken } = generateTokens({ userId: user._id });
+  user.refreshToken = refreshToken;
+  await user.save();
+
+  res.cookie("refreshToken", refreshToken, {
+    httpOnly: true,
+  });
+
+  res.status(200).json({
+    message: "Logged in successfully",
     data: {
       user: {
         name: user.name,
