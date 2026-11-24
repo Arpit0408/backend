@@ -17,3 +17,13 @@ export function authenticate(req, res, next) {
     });
   }
 }
+
+export function authenticateSeller(req, res, next) {
+  const { userid, role } = req.user;
+  if (role != "seller") {
+    res.status(403).json({
+      message: "user is not authorized to perform this action.",
+    });
+  }
+  next();
+}
