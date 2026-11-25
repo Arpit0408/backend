@@ -1,5 +1,9 @@
 import { Router } from "express";
-import { createProductValidator } from "../validators/product.validator.js";
+import {
+  createProductValidator,
+  unlistProductValidator,
+  listProductValidator,
+} from "../validators/product.validator.js";
 import {
   authenticate,
   authenticateSeller,
@@ -7,6 +11,7 @@ import {
 import {
   createProduct,
   listAllProducts,
+  unlistProduct
 } from "../controller/product.controller.js";
 import multer from "multer";
 
@@ -36,6 +41,14 @@ router.post(
   createProduct,
 );
 
+// get all products
 router.get("/", authenticate, listAllProducts);
 
+
+// unlist a product
+router.patch("/unlist/:id", authenticate, authenticateSeller, unlistProductValidator, unlistProduct)
+
+
+// list a product
+router.patch("/unlist/:id", authenticate, authenticateSeller, listProductValidator, unlistProduct)
 export default router;
