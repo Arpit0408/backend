@@ -199,6 +199,66 @@ async function getRestaurantRevenue(req, res) {
   });
 }
 
+async function getTopCustomers(req, res) {
+  const id = req.params.id;
+  const response = await Order.aggregate([
+    {
+      $match: {
+        restaurant: new mongoose.Types.ObjectId(id),
+        status: "delivered",
+      },
+    },
+    {
+      $group: {
+        _id: "$customer",
+        revenue: {
+          $sum: "$totalAmount",
+        },
+        totalOrder: {
+          $sum: 1,
+        },
+        averageOrderValue: {
+          $avg: "$totalAmount",
+        },
+      },
+    },
+    {
+      $sort: {
+        revenue: -1,
+      },
+    },
+    {
+      $lookup: {
+        from: "users",
+        localField: "_id",
+        foreignField: "_id",
+        as: "user",
+        pipeline: [
+          {
+            $project: {
+              name: 1,
+              email: 1,
+              _id: 0,
+            },
+          },
+        ],
+      },
+    },
+    {
+      $unwind: {
+        path: "$user",
+        preserveNullAndEmptyArrays: true,
+      },
+    },
+    {
+      $limit: 10,
+    },
+  ]);
+  return res.json({
+    message: "Top customers retrieved successfully",
+    topCustomers: response,
+  });
+}
 module.exports = {
   getRestaurants,
   getRestaurantById,
@@ -206,4 +266,5 @@ module.exports = {
   updateRestaurant,
   deleteRestaurant,
   getRestaurantRevenue,
+  getTopCustomers,
 };
