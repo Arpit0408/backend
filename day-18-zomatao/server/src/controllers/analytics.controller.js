@@ -1,3 +1,6 @@
+const Order = require("../models/order.model.js");
+const mongoose = require("mongoose");
+
 // ============================================================================
 // ANALYTICS STUBS - YOUR TASKS
 // Every function below returns 501 for now. Replace the body with a MongoDB
@@ -65,7 +68,67 @@ async function getRevenue(req, res) {
  * }
  */
 async function getTopDishes(req, res) {
-  notImplemented(req, res);
+  const id = req.params.id;
+  const [response] = await Order.aggregate([
+    {
+      $match: {
+        restaurant: new mongoose.Types.ObjectId(id),
+        status: "delivered",
+      },
+    },
+    {
+      $unwind: {
+        path: "$items",
+        preserveNullAndEmptyArrays: true,
+      },
+    },
+    {
+      $group: {
+        _id: "$items.menuItem",
+        name: {
+          $first: "$items.name",
+        },
+        price: {
+          $first: "$items.price",
+        },
+        quantitySold: {
+          $sum: "$items.quantity",
+        },
+        revenue: {
+          $sum: {
+            $multiply: ["$items.price", "$items.quantity"],
+          },
+        },
+      },
+    },
+    {
+      $facet: {
+        byRevenue: [
+          {
+            $sort: {
+              revenue: -1,
+            },
+          },
+          {
+            $limit: 10,
+          },
+        ],
+        byQuantitySold: [
+          {
+            $sort: {
+              quantitySold: -1,
+            },
+          },
+          {
+            $limit: 10,
+          },
+        ],
+      },
+    },
+  ]);
+  res.json({
+    dishes: response, // { byRevenue: [...], byQuantitySold: [...] }
+  });
 }
 
 /*
@@ -87,7 +150,71 @@ async function getTopDishes(req, res) {
  * }
  */
 async function getPeakHours(req, res) {
-  notImplemented(req, res);
+  const id = req.params.id;
+  const [result] = await Order.aggregate([
+    {
+      $match: {
+        restaurant: new mongoose.Types.ObjectId(id),
+        status: "delivered",
+      },
+    },
+    {
+      $group: {
+        _id: {
+          $hour: {
+            date: "$createdAt",
+            timezone: "Asia/Kolkata",
+          },
+        },
+        orders: {
+          $sum: 1,
+        },
+      },
+    },
+    {
+      $facet: {
+        hours: [
+          {
+            $sort: {
+              _id: 1,
+            },
+          },
+          {
+            $project: {
+              _id: 0,
+              hour: "$_id",
+              orders: 1,
+            },
+          },
+        ],
+        peak: [
+          {
+            $sort: {
+              orders: -1,
+            },
+          },
+          {
+            $limit: 1,
+          },
+          {
+            $project: {
+              _id: 0,
+              hour: "$_id",
+            },
+          },
+        ],
+      },
+    },
+  ]);
+  const hourMap = new Map(result.hours.map((item) => [item.hour, item.orders]));
+  const hours = Array.from({ length: 24 }, (_, hour) => ({
+    hour,
+    orders: hourMap.get(hour) || 0,
+  }));
+
+  const peakHour = result.peak[0]?.hour ?? null;
+
+  res.json({ hours, peakHour });
 }
 
 /*
@@ -109,9 +236,40 @@ async function getPeakHours(req, res) {
  * }
  */
 async function getStatusBreakdown(req, res) {
-  notImplemented(req, res);
-}
+  const { id } = req.params;
 
+  if (!mongoose.Types.ObjectId.isValid(id)) {
+    return res.status(400).json({ message: "Invalid restaurant id" });
+  }
+
+  const rows = await Order.aggregate([
+    {
+      $match: {
+        restaurant: new mongoose.Types.ObjectId(id),
+      },
+    },
+    {
+      $group: {
+        _id: "$status",
+        count: { $sum: 1 },
+      },
+    },
+    {
+      $sort: { count: -1 },
+    },
+  ]);
+
+  const total = rows.reduce((sum, row) => sum + row.count, 0);
+
+  const statuses = rows.map((row) => ({
+    status: row._id,
+    count: row.count,
+    percentage:
+      total === 0 ? 0 : Number(((row.count / total) * 100).toFixed(1)),
+  }));
+
+  res.json({ total, statuses });
+}
 /*
  * TASK 5: Top customers
  * GET /api/analytics/restaurants/:id/top-customers
