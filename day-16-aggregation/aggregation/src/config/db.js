@@ -5,8 +5,7 @@ dotenv.config();
 
 export async function connectDB() {
   const mongoUri =
-    process.env.MONGO_URI ||
-    "mongodb+srv://cohort3arpit:cohort3arpit@cohortcluster.qu4r24p.mongodb.net/aggregation_casestudy";
+    process.env.MONGO_URI;
 
   await mongoose.connect(mongoUri);
 
