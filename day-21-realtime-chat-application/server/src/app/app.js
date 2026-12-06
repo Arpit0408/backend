@@ -11,5 +11,4 @@ app.use(express.urlencoded({ extended: true, limit: "16kb" }));
 app.use(cookieParser());
 
 app.use("/api/v1", apiRouter);
-
 export default app;
