@@ -20,3 +20,7 @@ export const loginValidator = [
     .normalizeEmail(),
   body("password").notEmpty().withMessage("Password is required"),
 ];
+
+export const refreshTokenValidator = [
+  body("refreshToken").notEmpty().withMessage("Refresh token is required"),
+];

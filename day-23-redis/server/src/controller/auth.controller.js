@@ -1,9 +1,21 @@
 import jwt from "jsonwebtoken";
 import { env } from "../config/env.js";
-import { createUser, findUserByEmail } from "../DAO/user.dao.js";
+import {
+  createUser,
+  findUserByEmail,
+  findUserById,
+  updateRefreshToken,
+} from "../DAO/user.dao.js";
 
-const signToken = (userId) =>
-  jwt.sign({ id: userId }, env.JWT_SECRET, { expiresIn: env.JWT_EXPIRES_IN });
+const generateTokens = (userId) => {
+  const accessToken = jwt.sign({ id: userId }, env.JWT_ACCESS_SECRET, {
+    expiresIn: env.JWT_ACCESS_EXPIRES_IN,
+  });
+  const refreshToken = jwt.sign({ id: userId }, env.JWT_REFRESH_SECRET, {
+    expiresIn: env.JWT_REFRESH_EXPIRES_IN,
+  });
+  return { accessToken, refreshToken };
+};
 
 const formatUser = (user) => ({
   id: user._id,
@@ -22,11 +34,12 @@ export const register = async (req, res, next) => {
     }
 
     const user = await createUser({ name, email, password });
-    const token = signToken(user._id);
+    const tokens = generateTokens(user._id);
+    await updateRefreshToken(user._id, tokens.refreshToken);
 
     return res.status(201).json({
       user: formatUser(user),
-      token,
+      ...tokens,
     });
   } catch (error) {
     next(error);
@@ -42,12 +55,42 @@ export const login = async (req, res, next) => {
       return res.status(401).json({ message: "Invalid credentials" });
     }
 
-    const token = signToken(user._id);
+    const tokens = generateTokens(user._id);
+    await updateRefreshToken(user._id, tokens.refreshToken);
 
     return res.status(200).json({
       user: formatUser(user),
-      token,
+      ...tokens,
     });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const refresh = async (req, res) => {
+  const { refreshToken } = req.body;
+
+  try {
+    const decoded = jwt.verify(refreshToken, env.JWT_REFRESH_SECRET);
+    const user = await findUserById(decoded.id, true);
+
+    if (!user || user.refreshToken !== refreshToken) {
+      return res.status(401).json({ message: "Invalid refresh token" });
+    }
+
+    const tokens = generateTokens(user._id);
+    await updateRefreshToken(user._id, tokens.refreshToken);
+
+    return res.status(200).json(tokens);
+  } catch {
+    return res.status(401).json({ message: "Invalid or expired refresh token" });
+  }
+};
+
+export const logout = async (req, res, next) => {
+  try {
+    await updateRefreshToken(req.user._id, null);
+    return res.status(200).json({ message: "Logged out" });
   } catch (error) {
     next(error);
   }
