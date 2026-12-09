@@ -4,6 +4,8 @@ import rl from "readline/promises";
 
 dotenv.config();
 
+const messages = [];
+
 const readline = rl.createInterface({
   input: process.stdin,
   output: process.stdout,
@@ -18,18 +20,27 @@ while (true) {
   const userInput = await readline.question("Enter your question: ");
   if (userInput.trim().toLowerCase() === "exit") break;
 
-  const stream = await model.stream([
-    {
-      role: "user",
-      content: userInput,
-    },
-  ]);
+  messages.push({
+    role: "user",
+    content: userInput,
+  });
+
+  const stream = await model.stream(messages);
+
+  let aimessage = "";
 
   for await (const chunk of stream) {
     if (typeof chunk.content === "string") {
+      aimessage += chunk.content;
       process.stdout.write(chunk.content);
     }
   }
+
+  messages.push({
+    role: "assistant",
+    content: aimessage,
+  });
+
   console.log(); // next prompt ke liye new line
 }
 
