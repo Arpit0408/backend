@@ -1,0 +1,23 @@
+import { getSettingsFile, saveApiKey, getApiKey } from "./utils/file.utils.js";
+import rl from "./utils/readline.js";
+
+async function main() {
+  const settings = await getSettingsFile();
+  if (!settings.apikey) {
+    const apiKey = await rl.question("Please enter your API key: ");
+    await saveApiKey(apiKey);
+  }
+
+  const response = await getApiKey();
+
+  if (response.error) {
+    console.error(response.error);
+
+    const apiKey = await rl.question("Please enter your API key: ");
+    await saveApiKey(apiKey);
+    return main();
+  }
+
+  rl.close();
+}
+export default main;
