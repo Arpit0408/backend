@@ -1,8 +1,17 @@
 import { Router } from "express";
 import authRouter from "./auth.routes.js";
+import conversationRoutes from "./conversation.routes.js";
 
-const apiRouter = Router();
+const router = Router();
 
-apiRouter.use("/auth", authRouter);
+router.use(
+  "/auth",
+  (_req, res, next) => {
+    res.set("Cache-Control", "no-store");
+    next();
+  },
+  authRouter,
+);
+router.use("/conversation", conversationRoutes);
 
 export default apiRouter;
